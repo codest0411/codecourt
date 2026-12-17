@@ -1,0 +1,37 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "codecourt-engine",
+  "version-semver": "0.1.0",
+  "description": "CODECOURT — Automated Software Bug Investigation Engine (C++20)",
+  "license": "Apache-2.0",
+  "builtin-baseline": "b1b19307e2d2ec1eefbdb7ea069de7d4bcd31f01",
+  "dependencies": [
+    "cli11",
+    "nlohmann-json",
+    "spdlog",
+    "libgit2",
+    "re2",
+    "catch2"
+  ],
+  "features": {
+    "gtest": {
+      "description": "GoogleTest unit/integration test support",
+      "dependencies": [
+        "gtest"
+      ]
+    },
+    "benchmarks": {
+      "description": "Google Benchmark performance suite",
+      "dependencies": [
+        "benchmark"
+      ]
+    },
+    "desktop": {
+      "description": "Qt6/QML Digital Courtroom desktop GUI",
+      "dependencies": [
+        "qtbase",
+        "qtdeclarative"
+      ]
+    }
+  }
+}
