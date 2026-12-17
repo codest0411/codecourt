@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            preset: dev-debug
+            vcpkg_triplet: x64-linux
+          - os: windows-latest
+            preset: dev-debug
+            vcpkg_triplet: x64-windows
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build prerequisites
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build pkg-config curl zip unzip tar
+
+      - name: Setup MSVC environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Run vcpkg bootstrap
+        uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgGitCommitId: b1b19307e2d2ec1eefbdb7ea069de7d4bcd31f01
+
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }} -DVCPKG_TARGET_TRIPLET=${{ matrix.vcpkg_triplet }}
+
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }} --parallel
+
+      - name: Run Unit and Integration Tests
+        run: ctest --preset ${{ matrix.preset }} --output-on-failure
+
+      - name: Smoke Test CLI on Calculation Error Example
+        shell: bash
+        run: |
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            CC_BIN="./build/${{ matrix.preset }}/apps/cli/codecourt.exe"
+          else
+            CC_BIN="./build/${{ matrix.preset }}/apps/cli/codecourt"
+          fi
+          "$CC_BIN" --version
+          "$CC_BIN" doctor --project examples/calculation-error
+          "$CC_BIN" init --project examples/calculation-error
+          "$CC_BIN" investigate --project examples/calculation-error --test BillingTest.DiscountRounding
+          "$CC_BIN" suspects --project examples/calculation-error --input CC-2026-00001
+          "$CC_BIN" report --project examples/calculation-error --input CC-2026-00001 --format md
+          rm -rf examples/calculation-error/.codecourt
