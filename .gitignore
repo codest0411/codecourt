@@ -1,0 +1,21 @@
+# Build outputs
+build/
+out/
+vcpkg_installed/
+cmake-build-*/
+
+# CODECOURT local case stores in repo root / examples
+.codecourt/
+examples/*/.codecourt/
+examples/*/build/
+
+# IDE & OS files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.sln
+*.vcxproj*
+.DS_Store
+Thumbs.db
