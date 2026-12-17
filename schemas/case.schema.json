@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://codecourt.dev/schemas/case.schema.json",
+  "title": "CODECOURT Case Schema",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "case_id",
+    "title",
+    "status",
+    "created_at",
+    "updated_at",
+    "crime_scene",
+    "verdict",
+    "history"
+  ],
+  "properties": {
+    "schema_version": { "type": "string" },
+    "case_id": { "type": "string", "pattern": "^CC-[0-9]{4}-[0-9]{5}$" },
+    "title": { "type": "string" },
+    "status": {
+      "type": "string",
+      "enum": [
+        "CREATED",
+        "COLLECTING_EVIDENCE",
+        "ANALYSING",
+        "AWAITING_REPRODUCTION",
+        "REPRODUCED",
+        "INCONCLUSIVE",
+        "AWAITING_FIX",
+        "FIX_VERIFIED",
+        "CLOSED",
+        "REOPENED"
+      ]
+    },
+    "created_at": { "type": "string" },
+    "updated_at": { "type": "string" },
+    "crime_scene": {
+      "type": "object",
+      "required": ["test_name", "file", "line", "function", "failure_summary"],
+      "properties": {
+        "test_name": { "type": "string" },
+        "file": { "type": "string" },
+        "line": { "type": "integer", "minimum": 0 },
+        "function": { "type": "string" },
+        "failure_summary": { "type": "string" }
+      }
+    },
+    "bug_dna": {
+      "type": "object",
+      "properties": {
+        "fingerprint": { "type": "string" },
+        "family_path": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "verdict": {
+      "type": "object",
+      "required": ["outcome", "heuristic_score", "max_score", "is_statistical_probability"],
+      "properties": {
+        "outcome": { "type": "string", "enum": ["PENDING", "SUSPECT_RANKED", "INCONCLUSIVE"] },
+        "top_suspect": { "type": "string" },
+        "heuristic_score": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "max_score": { "type": "integer", "const": 100 },
+        "is_statistical_probability": { "type": "boolean", "const": false },
+        "jury_support": { "type": "string" },
+        "jury_combined_score": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "inconclusive_reason": { "type": "string" }
+      }
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["from", "to", "at"],
+        "properties": {
+          "from": { "type": "string" },
+          "to": { "type": "string" },
+          "at": { "type": "string" },
+          "reason": { "type": "string" }
+        }
+      }
+    }
+  }
+}
