@@ -27,7 +27,11 @@ jobs:
 
       - name: Install Linux build prerequisites
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y ninja-build pkg-config curl zip unzip tar
+        run: sudo apt-get update && sudo apt-get install -y ninja-build pkg-config curl zip unzip tar clang-format
+
+      - name: Check C++ Formatting (clang-format)
+        if: runner.os == 'Linux'
+        run: clang-format --dry-run --Werror $(find include src apps tests examples -type f \( -name '*.hpp' -o -name '*.cpp' \))
 
       - name: Setup MSVC environment
         if: runner.os == 'Windows'
