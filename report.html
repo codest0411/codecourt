@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CODECOURT Report — CC-2026-00001</title>
+<style>
+:root{--bg:#16181d;--card:#1f232b;--border:#303642;--text:#e6e9ef;--muted:#9aa4b2;--amber:#f59e0b;--green:#22c55e;--red:#ef4444;}
+body{margin:0;padding:24px;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;}
+.container{max-width:1080px;margin:0 auto;}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:18px 22px;margin-bottom:18px;}
+h1,h2,h3{margin-top:0;} h1{color:var(--amber);}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--border);}
+.badge-amber{color:var(--amber);border-color:var(--amber);}
+.badge-green{color:var(--green);border-color:var(--green);}
+.badge-red{color:var(--red);border-color:var(--red);}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px;}
+th,td{padding:8px 10px;border-bottom:1px solid var(--border);text-align:left;}
+th{color:var(--muted);} code{color:#93c5fd;}
+.note{color:var(--muted);font-size:13px;}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="card"><h1>CODECOURT Investigation Report</h1>
+<p><strong>Case:</strong> <code>CC-2026-00001</code> &nbsp; <span class="badge badge-amber">REPRODUCED</span></p>
+<p><strong>Title:</strong> BillingTest.DiscountRounding failure</p>
+<p><strong>Crime Scene:</strong> <code>src/billing.cpp:12</code> &mdash; <code>billing::BillingEngine::calculateTotal</code></p>
+<p><strong>Failure Summary:</strong> Expected equality of these values: Expected 85, observed 100</p>
+<p class="note">Scores (0&ndash;100) are deterministic heuristic evidence scores, never statistical probabilities.</p></div>
+<div class="card"><h2>Suspect Ranking</h2>
+<h3>#1 <code>billing::BillingEngine::calculateTotal</code> &mdash; 60/100</h3>
+<table><tr><th>Factor</th><th>Score</th></tr>
+<tr><td>Stack trace involvement</td><td>25 / 25</td></tr>
+<tr><td>Failed test coverage</td><td>20 / 20</td></tr>
+<tr><td>Relevant Git changes</td><td>0 / 15</td></tr>
+<tr><td>Dependency proximity</td><td>15 / 15</td></tr>
+<tr><td>Reproduction evidence</td><td>15 / 20</td></tr>
+<tr><td>Similar previous failures</td><td>0 / 5</td></tr>
+<tr><td>Defence deduction</td><td>-15</td></tr>
+</table>
+<h3>#2 <code>billing::BillingEngine::applyTax</code> &mdash; 0/100</h3>
+<table><tr><th>Factor</th><th>Score</th></tr>
+<tr><td>Stack trace involvement</td><td>0 / 25</td></tr>
+<tr><td>Failed test coverage</td><td>0 / 20</td></tr>
+<tr><td>Relevant Git changes</td><td>0 / 15</td></tr>
+<tr><td>Dependency proximity</td><td>15 / 15</td></tr>
+<tr><td>Reproduction evidence</td><td>0 / 20</td></tr>
+<tr><td>Similar previous failures</td><td>0 / 5</td></tr>
+<tr><td>Defence deduction</td><td>-15</td></tr>
+</table>
+</div>
+<div class="card"><h2>Parallel Jury Engine</h2>
+<p><strong>Target:</strong> <code>billing::BillingEngine::calculateTotal</code> | <strong>Consensus:</strong> 4/5 | <strong>Merged Duplicate Citations:</strong> 0</p>
+<table><tr><th>Jury</th><th>Stance</th><th>Rationale</th></tr>
+<tr><td>Git History Jury</td><td><span class="badge badge-red">CONFLICT</span></td><td>Function untouched across inspected commit history window</td></tr>
+<tr><td>Execution Jury</td><td><span class="badge badge-green">SUPPORT</span></td><td>Stack frame #0 at src/billing.cpp:12</td></tr>
+<tr><td>Source Code Jury</td><td><span class="badge badge-green">SUPPORT</span></td><td>Arithmetic division expression in billing::BillingEngine::calculateTotal at src/billing.cpp:12</td></tr>
+<tr><td>Test Coverage Jury</td><td><span class="badge badge-green">SUPPORT</span></td><td>Executed exclusively by failing test(s) (1 failing)</td></tr>
+<tr><td>Regression Jury</td><td><span class="badge badge-green">SUPPORT</span></td><td>Failure deterministically reproduced in isolated workspace copy.</td></tr>
+</table></div>
+<div class="card"><h2>Evidence Ledger</h2>
+<table><tr><th>ID</th><th>Polarity</th><th>Factor</th><th>Suspect</th><th>Weight</th><th>Summary</th></tr>
+<tr><td><code>EV-0001</code></td><td>PROSECUTOR</td><td><code>STACK_TRACE_INVOLVEMENT</code></td><td><code>billing::BillingEngine::calculateTotal</code></td><td>25</td><td>Stack frame #0 at src/billing.cpp:12</td></tr>
+<tr><td><code>EV-0002</code></td><td>PROSECUTOR</td><td><code>STACK_TRACE_INVOLVEMENT</code></td><td><code>billing::BillingEngine::calculateTotal</code></td><td>25</td><td>Direct crime scene involvement at src/billing.cpp:12</td></tr>
+<tr><td><code>EV-0003</code></td><td>PROSECUTOR</td><td><code>FAILED_TEST_COVERAGE</code></td><td><code>billing::BillingEngine::calculateTotal</code></td><td>20</td><td>Executed exclusively by failing test(s) (1 failing)</td></tr>
+<tr><td><code>EV-0004</code></td><td>DEFENCE</td><td><code>CONTRADICTION_PENALTY</code></td><td><code>billing::BillingEngine::applyTax</code></td><td>15</td><td>Function untouched across inspected commit history window</td></tr>
+<tr><td><code>EV-0005</code></td><td>DEFENCE</td><td><code>CONTRADICTION_PENALTY</code></td><td><code>billing::BillingEngine::calculateTotal</code></td><td>15</td><td>Function untouched across inspected commit history window</td></tr>
+<tr><td><code>EV-0006</code></td><td>PROSECUTOR</td><td><code>DEPENDENCY_PROXIMITY</code></td><td><code>billing::BillingEngine::applyTax</code></td><td>14</td><td>Direct callee on failing test assertion path</td></tr>
+<tr><td><code>EV-0007</code></td><td>PROSECUTOR</td><td><code>DEPENDENCY_PROXIMITY</code></td><td><code>billing::BillingEngine::calculateTotal</code></td><td>15</td><td>Suspect is the direct crime-scene function</td></tr>
+<tr><td><code>EV-0008</code></td><td>PROSECUTOR</td><td><code>DEPENDENCY_PROXIMITY</code></td><td><code>billing::BillingEngine::applyTax</code></td><td>12</td><td>Arithmetic division expression in billing::BillingEngine::applyTax at src/billing.cpp:6</td></tr>
+<tr><td><code>EV-0009</code></td><td>PROSECUTOR</td><td><code>DEPENDENCY_PROXIMITY</code></td><td><code>billing::BillingEngine::calculateTotal</code></td><td>12</td><td>Arithmetic division expression in billing::BillingEngine::calculateTotal at src/billing.cpp:12</td></tr>
+<tr><td><code>EV-0010</code></td><td>CONTEXT</td><td><code>CONTEXT</code></td><td><code>billing::BillingEngine::applyTax</code></td><td>0</td><td>Witness (CALLEE): billing::BillingEngine::applyTax</td></tr>
+<tr><td><code>EV-0011</code></td><td>CONTEXT</td><td><code>CONTEXT</code></td><td><code>billing::BillingEngine::applyTax</code></td><td>0</td><td>Witness (TEST): runTaxTest</td></tr>
+<tr><td><code>EV-0012</code></td><td>CONTEXT</td><td><code>CONTEXT</code></td><td><code>billing::BillingEngine::calculateTotal</code></td><td>0</td><td>Witness (CALLEE): billing::BillingEngine::calculateTotal</td></tr>
+<tr><td><code>EV-0013</code></td><td>CONTEXT</td><td><code>CONTEXT</code></td><td><code>billing::BillingEngine::calculateTotal</code></td><td>0</td><td>Witness (TEST): runDiscountTest</td></tr>
+<tr><td><code>EV-0014</code></td><td>PROSECUTOR</td><td><code>REPRODUCTION_EVIDENCE</code></td><td><code>billing::BillingEngine::calculateTotal</code></td><td>15</td><td>Failure deterministically reproduced in isolated workspace copy.</td></tr>
+</table></div>
+</div>
+</body>
+</html>
