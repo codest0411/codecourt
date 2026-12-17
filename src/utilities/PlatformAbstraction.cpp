@@ -527,7 +527,9 @@ unsigned long PlatformAbstraction::currentProcessId() {
 }
 
 std::string PlatformAbstraction::normalizePathString(const std::filesystem::path& path) {
-    return path.lexically_normal().generic_string();
+    std::string raw = path.generic_string();
+    std::replace(raw.begin(), raw.end(), '\\', '/');
+    return std::filesystem::path(raw).lexically_normal().generic_string();
 }
 
 bool PlatformAbstraction::isSafeSubpath(const std::filesystem::path& base_dir,
