@@ -98,8 +98,9 @@ std::optional<FunctionSymbol> SourceAnalysisResult::findByName(std::string_view 
             return fn;
         }
     }
+    const std::string suffix = "::" + std::string(name);
     for (const auto& fn : functions) {
-        if (fn.qualified_name.ends_with("::" + std::string(name))) {
+        if (fn.qualified_name.ends_with(suffix) || name.ends_with("::" + fn.qualified_name)) {
             return fn;
         }
     }
@@ -219,7 +220,7 @@ platform::Result<SourceAnalysisResult> SourceAnalyzer::analyze(
                 if (has_open_brace) {
                     std::string prefix;
                     for (const auto& s : scopes) {
-                        if (!s.is_function && fn_name.find("::") == std::string::npos) {
+                        if (!s.is_function && !fn_name.starts_with(s.name + "::")) {
                             if (!prefix.empty()) {
                                 prefix += "::";
                             }

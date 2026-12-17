@@ -186,6 +186,20 @@ reports::InvestigationArtifacts runAnalysisPipeline(
     auto src_res = ast::SourceAnalyzer::analyze(layout);
     const auto source_info = src_res ? src_res.value() : ast::SourceAnalysisResult{};
 
+    // Prefer a production-code stack frame over a test-assertion file:line for the Crime Scene.
+    for (const auto& frame : stack_trace.frames) {
+        if (!frame.is_user_code) {
+            continue;
+        }
+        auto fn = source_info.findFunctionAt(frame.file, frame.line);
+        if (fn.has_value() && !fn->is_test_function) {
+            case_record.crime_scene.file = frame.file;
+            case_record.crime_scene.line = frame.line;
+            case_record.crime_scene.function = fn->qualified_name;
+            break;
+        }
+    }
+
     if (case_record.crime_scene.function.empty() && !case_record.crime_scene.file.empty() &&
         case_record.crime_scene.line > 0) {
         if (auto fn = source_info.findFunctionAt(case_record.crime_scene.file,

@@ -23,3 +23,16 @@ TEST_CASE("StackTraceParser extracts GCC/LLDB and MSVC frames and preserves unpa
     REQUIRE(parsed.frames[2].line == 45);
     REQUIRE(parsed.unparsed_lines.size() == 1);
 }
+
+TEST_CASE("StackTraceParser does not treat GoogleTest/Catch2 assertion lines as stack frames",
+          "[unit][traces]") {
+    const std::string raw =
+        "tests/billing_test.cpp(24): error: Expected equality of these values: Expected 85\n"
+        "#0 0x00401000 in BillingEngine::calculateTotal at src/billing.cpp:12\n";
+
+    const auto parsed = StackTraceParser::parse(raw);
+    REQUIRE(parsed.frames.size() == 1);
+    REQUIRE(parsed.frames.front().function == "BillingEngine::calculateTotal");
+    REQUIRE(parsed.frames.front().file == "src/billing.cpp");
+    REQUIRE(parsed.unparsed_lines.size() == 1);
+}

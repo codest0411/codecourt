@@ -53,6 +53,8 @@ ParsedStackTrace StackTraceParser::parse(std::string_view raw_trace,
         R"(^\s*(?:\[(\d+)\]\s*)?([A-Za-z_][A-Za-z0-9_:~<> ]*?)\s*\(\)\s+at\s+([A-Za-z]:\\[^:(]+|[^:(\s]+)[(:](\d+)\)?)");
     static const RE2 kFileLineFnRe(
         R"(^\s*(?:at\s+)?([A-Za-z0-9_./\\:-]+?\.(?:cpp|cc|cxx|c|hpp|hh|h))[:(](\d+)(?:,\d+)?\)?:\s*(?:in\s+)?([A-Za-z_][A-Za-z0-9_:~<>() ]*)?)");
+    static const RE2 kAssertionMessageRe(
+        R"(^\s*(?:[A-Za-z0-9_./\\:-]+?\.(?:cpp|cc|cxx|c|hpp|hh|h))[:(]\d+(?:,\d+)?\)?:\s*(?:FAILED:|error:|Failure:|warning:|note:))");
 
     std::istringstream iss{std::string(raw_trace)};
     std::string line;
@@ -90,7 +92,8 @@ ParsedStackTrace StackTraceParser::parse(std::string_view raw_trace,
             sf.is_user_code = !isSystemOrRuntimeFrame(sf.function, sf.file);
             sf.raw_line = line;
             parsed.frames.push_back(std::move(sf));
-        } else if (RE2::PartialMatch(line, kFileLineFnRe, &file, &line_num, &fn)) {
+        } else if (!RE2::PartialMatch(line, kAssertionMessageRe) &&
+                   RE2::PartialMatch(line, kFileLineFnRe, &file, &line_num, &fn)) {
             StackFrame sf;
             sf.frame_index = auto_idx++;
             sf.function = fn;
