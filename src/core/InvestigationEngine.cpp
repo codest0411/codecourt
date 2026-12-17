@@ -156,29 +156,31 @@ reports::InvestigationArtifacts runAnalysisPipeline(
     const auto stack_trace = traces::StackTraceParser::parse(
         raw_output, platform::PlatformAbstraction::normalizePathString(layout.project_root));
 
-    // Populate Crime Scene from parsed failures or stack trace if still sparse.
+    // Populate Crime Scene from parsed failures and stack trace, prioritizing production code
+    // frames.
     if (!test_results.failures.empty()) {
         const auto& f = test_results.failures.front();
         if (case_record.crime_scene.test_name.empty()) {
             case_record.crime_scene.test_name = f.test_name;
         }
-        if (case_record.crime_scene.file.empty()) {
-            case_record.crime_scene.file = f.file;
-            case_record.crime_scene.line = f.line;
-        }
         if (case_record.crime_scene.failure_summary.empty()) {
             case_record.crime_scene.failure_summary = f.failure_summary;
         }
     }
-    if (case_record.crime_scene.file.empty() && !stack_trace.frames.empty()) {
-        for (const auto& frame : stack_trace.frames) {
-            if (frame.is_user_code) {
-                case_record.crime_scene.file = frame.file;
-                case_record.crime_scene.line = frame.line;
+    for (const auto& frame : stack_trace.frames) {
+        if (frame.is_user_code) {
+            case_record.crime_scene.file = frame.file;
+            case_record.crime_scene.line = frame.line;
+            if (case_record.crime_scene.function.empty()) {
                 case_record.crime_scene.function = frame.function;
-                break;
             }
+            break;
         }
+    }
+    if (case_record.crime_scene.file.empty() && !test_results.failures.empty()) {
+        const auto& f = test_results.failures.front();
+        case_record.crime_scene.file = f.file;
+        case_record.crime_scene.line = f.line;
     }
 
     auto src_res = ast::SourceAnalyzer::analyze(layout);
@@ -255,6 +257,19 @@ reports::InvestigationArtifacts runAnalysisPipeline(
                 ranking = ranking::EvidenceRanker::rank(discovery.candidates, collector.items());
             }
         }
+    }
+
+    if (check_cancel()) {
+        if (!dry_run) {
+            (void)storage.saveCheckpoint(case_record.case_id, "cancelled",
+                                         cases::toJson(case_record));
+        }
+        reports::InvestigationArtifacts partial;
+        partial.case_record = case_record;
+        partial.ranking = std::move(ranking);
+        partial.evidence_items = collector.items();
+        partial.timeline = tl;
+        return partial;
     }
 
     reasoning::JuryReport jury_report;
@@ -574,6 +589,9 @@ platform::Result<reports::InvestigationArtifacts> InvestigationEngine::loadArtif
                     rs.cited_evidence_ids =
                         item["cited_evidence_ids"].get<std::vector<std::string>>();
                 }
+                if (item.contains("defence_notes") && item["defence_notes"].is_array()) {
+                    rs.defence_notes = item["defence_notes"].get<std::vector<std::string>>();
+                }
                 artifacts.ranking.suspects.push_back(std::move(rs));
             }
         }
@@ -648,7 +666,17 @@ platform::Result<reproduction::ReproductionResult> InvestigationEngine::reproduc
 
         evidence::EvidenceCollector collector;
         collector.addItems(artifacts.evidence_items);
-        collector.addItems(repro_res.value().generated_evidence);
+        for (const auto& gen : repro_res.value().generated_evidence) {
+            const bool already_present = std::any_of(
+                artifacts.evidence_items.begin(), artifacts.evidence_items.end(),
+                [&](const evidence::EvidenceItem& existing) {
+                    return existing.suspect_id == gen.suspect_id && existing.factor == gen.factor &&
+                           existing.artifact_id == gen.artifact_id;
+                });
+            if (!already_present) {
+                collector.addItem(gen);
+            }
+        }
 
         std::vector<suspects::SuspectCandidate> cands;
         for (const auto& s : artifacts.ranking.suspects) {
@@ -656,11 +684,24 @@ platform::Result<reproduction::ReproductionResult> InvestigationEngine::reproduc
                 suspects::SuspectCandidate{s.suspect_id, s.file, s.start_line, s.end_line, ""});
         }
 
+        std::vector<suspects::Witness> preserved_witnesses;
+        for (const auto& ev : artifacts.evidence_items) {
+            if (ev.polarity == evidence::EvidencePolarity::CONTEXT &&
+                ev.source_analyzer == "SuspectIdentifier") {
+                preserved_witnesses.push_back(
+                    suspects::Witness{ev.summary, "WITNESS", ev.location.file,
+                                      ev.location.start_line, ev.suspect_id});
+            }
+        }
+
+        std::error_code git_ec;
+        const bool has_git = std::filesystem::exists(project_root / ".git", git_ec);
+
         artifacts.evidence_items = collector.items();
         artifacts.ranking = ranking::EvidenceRanker::rank(cands, artifacts.evidence_items);
         if (!artifacts.ranking.suspects.empty()) {
             artifacts.jury_report = reasoning::ParallelJuryEngine::evaluate(
-                artifacts.ranking.suspects.front(), artifacts.evidence_items, true);
+                artifacts.ranking.suspects.front(), artifacts.evidence_items, has_git);
         }
         finalizeVerdict(artifacts.case_record, artifacts.ranking, artifacts.jury_report);
         if (repro_res.value().baseline_reproduced &&
@@ -668,7 +709,8 @@ platform::Result<reproduction::ReproductionResult> InvestigationEngine::reproduc
             (void)case_mgr.transition(artifacts.case_record, cases::CaseStatus::REPRODUCED,
                                       repro_res.value().summary, false);
         }
-        (void)persistInvestigationArtifacts(storage, case_mgr, artifacts, {}, "", false);
+        (void)persistInvestigationArtifacts(storage, case_mgr, artifacts, preserved_witnesses, "",
+                                            false);
     }
 
     return repro_res;
@@ -692,7 +734,8 @@ platform::Result<verification::VerificationResult> InvestigationEngine::verifyFi
     }
 
     if (!dry_run && ver_res.value().verified) {
-        if (case_record.status == cases::CaseStatus::REPRODUCED) {
+        if (case_record.status == cases::CaseStatus::REPRODUCED ||
+            case_record.status == cases::CaseStatus::AWAITING_REPRODUCTION) {
             (void)case_mgr.transition(case_record, cases::CaseStatus::AWAITING_FIX,
                                       "Evaluating working-tree fix", false);
         }

@@ -102,14 +102,22 @@ std::vector<CoverageSlice> CoverageAnalyzer::analyze(const std::filesystem::path
                 hit_functions.insert(callees.begin(), callees.end());
             }
         }
-        // Fallback: if outcome references a file:line in test file, include calls from that test
-        // file.
+        // Fallback: resolve outcome.file:line to the enclosing test function (or calls in file).
         if (hit_functions.empty() && !outcome.file.empty()) {
             const std::string norm =
                 platform::PlatformAbstraction::normalizePathString(outcome.file);
-            for (const auto& edge : source_info.call_edges) {
-                if (norm.ends_with(edge.file) || edge.file.ends_with(norm)) {
-                    hit_functions.insert(edge.callee);
+            if (outcome.line > 0) {
+                if (auto test_fn = source_info.findFunctionAt(norm, outcome.line);
+                    test_fn.has_value()) {
+                    auto callees = collect_callees(test_fn->qualified_name);
+                    hit_functions.insert(callees.begin(), callees.end());
+                }
+            }
+            if (hit_functions.empty()) {
+                for (const auto& edge : source_info.call_edges) {
+                    if (norm.ends_with(edge.file) || edge.file.ends_with(norm)) {
+                        hit_functions.insert(edge.callee);
+                    }
                 }
             }
         }

@@ -135,9 +135,12 @@ platform::Result<std::string> AtomicFile::readText(const std::filesystem::path& 
     return platform::Result<std::string>::ok(oss.str());
 }
 
-LocalStorage::LocalStorage(std::filesystem::path project_root)
-    : project_root_(std::filesystem::weakly_canonical(project_root)),
-      store_root_(project_root_ / ".codecourt") {}
+LocalStorage::LocalStorage(std::filesystem::path project_root) {
+    std::error_code ec;
+    const auto canonical = std::filesystem::weakly_canonical(project_root, ec);
+    project_root_ = ec ? project_root.lexically_normal() : canonical;
+    store_root_ = project_root_ / ".codecourt";
+}
 
 platform::Result<void> LocalStorage::initialize(bool dry_run) const {
     if (dry_run) {

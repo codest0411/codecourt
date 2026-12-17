@@ -213,12 +213,28 @@ TestSuiteResult TestResultAnalyzer::parseOutput(std::string_view raw_output,
         }
     }
 
+    // Deduplicate combined runner output (e.g. CTest wrapping GoogleTest/Catch2) by test_name,
+    // preferring framework entries with richer file/line/failure metadata over generic "ctest".
+    std::vector<TestCaseOutcome> deduped_outcomes;
+    for (const auto& o : suite.outcomes) {
+        auto existing =
+            std::find_if(deduped_outcomes.begin(), deduped_outcomes.end(),
+                         [&](const TestCaseOutcome& e) { return e.test_name == o.test_name; });
+        if (existing == deduped_outcomes.end()) {
+            deduped_outcomes.push_back(o);
+        } else if (existing->framework == "ctest" && o.framework != "ctest") {
+            *existing = o;
+        }
+    }
+    suite.outcomes = std::move(deduped_outcomes);
+    suite.failures.clear();
     suite.total_tests = static_cast<int>(suite.outcomes.size());
     for (const auto& o : suite.outcomes) {
         if (o.passed) {
             ++suite.passed_tests;
         } else {
             ++suite.failed_tests;
+            suite.failures.push_back(o);
         }
     }
     return suite;

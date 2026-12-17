@@ -193,6 +193,28 @@ std::string CaseManager::nextCaseIdLocked() const {
         next_seq = idx_res.value()["next_sequence"].get<int>();
     }
 
+    // Also guard against existing case directories if index.json was missing or stale.
+    std::error_code ec;
+    const auto cases_dir = storage_.storeRoot() / "cases";
+    if (std::filesystem::exists(cases_dir, ec) && std::filesystem::is_directory(cases_dir, ec)) {
+        for (const auto& entry : std::filesystem::directory_iterator(cases_dir, ec)) {
+            if (!entry.is_directory(ec)) {
+                continue;
+            }
+            const auto dirname = entry.path().filename().string();
+            const auto dash = dirname.rfind('-');
+            if (dirname.starts_with("CC-") && dash != std::string::npos) {
+                try {
+                    const int existing_seq = std::stoi(dirname.substr(dash + 1));
+                    if (existing_seq >= next_seq) {
+                        next_seq = existing_seq + 1;
+                    }
+                } catch (...) {
+                }
+            }
+        }
+    }
+
     std::ostringstream oss;
     oss << "CC-" << year << "-" << std::setw(5) << std::setfill('0') << next_seq;
     return oss.str();

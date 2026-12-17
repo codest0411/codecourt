@@ -546,11 +546,48 @@ int main(int argc, char** argv) {
         if (!res) {
             return emitError("report", flags.json_output, res.error());
         }
+
+        if (flags.format == "dot") {
+            codecourt::storage::LocalStorage storage(flags.project);
+            auto dir_res = storage.caseDir(res.value().case_record.case_id);
+            if (!dir_res) {
+                return emitError("report", flags.json_output, dir_res.error());
+            }
+            auto dot_res = codecourt::storage::AtomicFile::readText(dir_res.value() / "graph.dot");
+            if (!dot_res) {
+                return emitError("report", flags.json_output, dot_res.error());
+            }
+            if (!flags.output_path.empty() && !flags.dry_run) {
+                auto w_res =
+                    codecourt::storage::AtomicFile::writeText(flags.output_path, dot_res.value());
+                if (!w_res) {
+                    return emitError("report", flags.json_output, w_res.error());
+                }
+                if (flags.json_output) {
+                    emitJsonResponse("report", "ok", {{"output", flags.output_path}});
+                } else if (!flags.quiet) {
+                    std::cout << "Graphviz DOT written to " << flags.output_path << "\n";
+                }
+            } else if (flags.json_output) {
+                emitJsonResponse("report", "ok", {{"dot", dot_res.value()}});
+            } else {
+                std::cout << dot_res.value();
+            }
+            return 0;
+        }
+
         auto fmt = codecourt::reports::ReportFormat::MARKDOWN;
         if (flags.format == "html") {
             fmt = codecourt::reports::ReportFormat::HTML;
-        } else if (flags.format == "json" || flags.json_output) {
+        } else if (flags.format == "json" || (flags.json_output && flags.format == "text")) {
             fmt = codecourt::reports::ReportFormat::JSON;
+        } else if (flags.format == "text" || flags.format == "md") {
+            fmt = codecourt::reports::ReportFormat::MARKDOWN;
+        } else {
+            return emitError("report", flags.json_output,
+                             {codecourt::platform::ErrorCode::INVALID_ARGUMENT, "cli",
+                              "Unsupported --format '" + flags.format + "'",
+                              "Use one of: text, md, html, json, dot"});
         }
 
         const std::string content = codecourt::reports::ReportGenerator::render(res.value(), fmt);
@@ -565,6 +602,8 @@ int main(int argc, char** argv) {
             } else if (!flags.quiet) {
                 std::cout << "Report written to " << flags.output_path << "\n";
             }
+        } else if (flags.json_output && fmt == codecourt::reports::ReportFormat::JSON) {
+            emitJsonResponse("report", "ok", nlohmann::json::parse(content));
         } else {
             std::cout << content;
         }

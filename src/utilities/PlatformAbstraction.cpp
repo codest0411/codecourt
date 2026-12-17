@@ -500,6 +500,26 @@ std::optional<std::filesystem::path> PlatformAbstraction::findTool(std::string_v
             }
         }
     }
+    if (tool_name == "cl") {
+        const std::vector<std::filesystem::path> msvc_roots = {
+            "C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC",
+            "C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC",
+            "C:/Program Files/Microsoft Visual Studio/2022/Professional/VC/Tools/MSVC",
+            "C:/Program Files/Microsoft Visual Studio/2022/Enterprise/VC/Tools/MSVC"};
+        for (const auto& root : msvc_roots) {
+            std::error_code ec;
+            if (!std::filesystem::exists(root, ec) || !std::filesystem::is_directory(root, ec)) {
+                continue;
+            }
+            for (const auto& ver : std::filesystem::directory_iterator(root, ec)) {
+                const auto cl_exe = ver.path() / "bin" / "Hostx64" / "x64" / "cl.exe";
+                if (std::filesystem::exists(cl_exe, ec) &&
+                    std::filesystem::is_regular_file(cl_exe, ec)) {
+                    return cl_exe;
+                }
+            }
+        }
+    }
 #endif
     return std::nullopt;
 }

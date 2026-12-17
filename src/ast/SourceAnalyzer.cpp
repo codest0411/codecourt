@@ -185,9 +185,13 @@ platform::Result<SourceAnalysisResult> SourceAnalyzer::analyze(
             std::string fn_name;
 
             if (RE2::PartialMatch(line, kNamespaceRe, &ns_name)) {
-                scopes.push_back(ScopeEntry{ns_name, brace_depth + delta, false, 0});
+                if (!(delta == 0 && line.find('}') != std::string::npos)) {
+                    scopes.push_back(ScopeEntry{ns_name, brace_depth + delta, false, 0});
+                }
             } else if (RE2::PartialMatch(line, kClassRe, &cls_name)) {
-                scopes.push_back(ScopeEntry{cls_name, brace_depth + delta, false, 0});
+                if (!(delta == 0 && line.find('}') != std::string::npos)) {
+                    scopes.push_back(ScopeEntry{cls_name, brace_depth + delta, false, 0});
+                }
             } else if (is_test_file && RE2::PartialMatch(line, kTestMacroRe, &test_name)) {
                 if (line.find('{') != std::string::npos ||
                     (i + 1 < lines.size() && lines[i + 1].find('{') != std::string::npos)) {
@@ -200,8 +204,11 @@ platform::Result<SourceAnalysisResult> SourceAnalyzer::analyze(
                     sym.is_test_function = true;
                     const std::size_t idx = result.functions.size();
                     result.functions.push_back(std::move(sym));
-                    scopes.push_back(
-                        ScopeEntry{test_name, brace_depth + (delta > 0 ? delta : 1), true, idx});
+                    if (!(delta == 0 && line.find('{') != std::string::npos &&
+                          line.find('}') != std::string::npos)) {
+                        scopes.push_back(ScopeEntry{
+                            test_name, brace_depth + (delta > 0 ? delta : 1), true, idx});
+                    }
                 }
             } else if (RE2::FullMatch(line, kFuncHeaderRe, &fn_name) &&
                        !isControlKeyword(fn_name)) {
@@ -228,9 +235,14 @@ platform::Result<SourceAnalysisResult> SourceAnalyzer::analyze(
                     sym.is_test_function = is_test_file;
                     const std::size_t idx = result.functions.size();
                     result.functions.push_back(std::move(sym));
-                    const int target_depth =
-                        brace_depth + (line.find('{') != std::string::npos ? delta : 1);
-                    scopes.push_back(ScopeEntry{sym.qualified_name, target_depth, true, idx});
+                    const bool closed_on_same_line =
+                        (delta == 0 && line.find('{') != std::string::npos &&
+                         line.find('}') != std::string::npos);
+                    if (!closed_on_same_line) {
+                        const int target_depth =
+                            brace_depth + (line.find('{') != std::string::npos ? delta : 1);
+                        scopes.push_back(ScopeEntry{sym.qualified_name, target_depth, true, idx});
+                    }
                 }
             }
 

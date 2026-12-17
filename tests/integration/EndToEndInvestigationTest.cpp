@@ -62,11 +62,13 @@ TEST_CASE("End-to-end import, ranking, Parallel Jury, and Markdown/HTML/JSON rep
     REQUIRE(ws_res.hasValue());
     const auto repo_root = ws_res.value().path();
 
-    // Commit 1: clean calculator implementation.
+    // Commit 1: clean calculator implementation (includes one-line helper to verify scope
+    // tracking).
     REQUIRE(storage::AtomicFile::writeText(
                 repo_root / "src" / "calculator.cpp",
+                "double roundHalfUp(double v) { return v; }\n"
                 "double applyDiscount(double price, int percent) {\n"
-                "    return price * (1.0 - (static_cast<double>(percent) / 100.0));\n"
+                "    return roundHalfUp(price * (1.0 - (static_cast<double>(percent) / 100.0)));\n"
                 "}\n")
                 .hasValue());
     REQUIRE(storage::AtomicFile::writeText(repo_root / "tests" / "test_calc.cpp",

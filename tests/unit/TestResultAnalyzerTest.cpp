@@ -44,4 +44,20 @@ TEST_CASE("TestResultAnalyzer parses Catch2, GoogleTest, and CTest outputs safel
         REQUIRE(res.passed_tests == 1);
         REQUIRE(res.failed_tests == 1);
     }
+
+    SECTION("Combined CTest and GoogleTest output deduplicates by test_name") {
+        const std::string output =
+            "tests/billing_test.cpp(24): error: Expected 85.0, observed 100.0\n"
+            "[  FAILED  ] BillingTest.DiscountRounding (1 ms)\n"
+            "1/2 Test #1: BillingTest.DiscountRounding .....***Failed    0.01 sec\n"
+            "[       OK ] BillingTest.TaxRate (1 ms)\n"
+            "2/2 Test #2: BillingTest.TaxRate ..............   Passed    0.01 sec\n";
+        const auto res = TestResultAnalyzer::parseOutput(output);
+        REQUIRE(res.total_tests == 2);
+        REQUIRE(res.passed_tests == 1);
+        REQUIRE(res.failed_tests == 1);
+        REQUIRE(res.failures.front().framework == "googletest");
+        REQUIRE(res.failures.front().file == "tests/billing_test.cpp");
+        REQUIRE(res.failures.front().line == 24);
+    }
 }

@@ -1,16 +1,16 @@
 # Known Issues
 
-This document tracks verified defects, environment blockers, and open engineering caveats in **CODECOURT** (`codecourt-engine`).
+This document tracks verified defects, environment notes, and open engineering caveats in **CODECOURT** (`codecourt-engine`).
 
-> **Current Status:** Initial P0–P1 C++20 core engine, CLI, Catch2 tests, and `examples/calculation-error` compile cleanly (`win-debug`), but runtime test execution is currently blocked on the local Windows 11 development host by **Windows Smart App Control**.
+> **Current Status:** The P0–P1 C++20 core engine, CLI, and 12 Catch2/CTest suites pass on both `ubuntu-latest` and `windows-latest` in GitHub Actions CI.
 
 ---
 
-## Active Environment / Build Issues
+## Host Environment Notes
 
 | ID | Area | Description | Workaround / Mitigation | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `KI-000` | Windows Smart App Control (Host) | On Windows hosts with `SmartAppControlState = On`, running newly compiled unsigned local executables (`codecourt.exe`, `codecourt_unit_tests.exe`, `CatchAddTests.cmake`) fails with `"An Application Control policy has blocked this file"`. | Run `ctest` on GitHub Actions CI (`.github/workflows/ci.yml`), Linux/macOS, or a Windows host with signed release binaries / Smart App Control disabled. | Open (Host Policy) |
+| `KI-000` | Windows Smart App Control (Local Host Policy) | On Windows 11 machines with `SmartAppControlState = On`, running newly compiled unsigned local executables (`codecourt.exe`, `codecourt_unit_tests.exe`) is blocked by OS policy (`An Application Control policy has blocked this file`). | Execute `ctest` and CLI smoke tests on GitHub Actions CI (`.github/workflows/ci.yml`), Linux/macOS, or a Windows host with signed release binaries / Smart App Control disabled. | Environmental (Host Policy) |
 
 ---
 

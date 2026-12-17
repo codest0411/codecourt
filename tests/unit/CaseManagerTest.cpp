@@ -70,4 +70,11 @@ TEST_CASE("CaseManager creates, persists, transitions, lists, and compares cases
     REQUIRE(cmp_res.hasValue());
     REQUIRE(cmp_res.value().same_bug_dna);
     REQUIRE(cmp_res.value().same_top_suspect);
+
+    // Deleting index.json must not collide with existing CC-YYYY-00001 / 00002 directories.
+    std::filesystem::remove(storage.storeRoot() / "index.json");
+    auto c3_res = mgr.createCase("Third bug after missing index", cs1);
+    REQUIRE(c3_res.hasValue());
+    REQUIRE(c3_res.value().case_id != c1.case_id);
+    REQUIRE(c3_res.value().case_id != c2.case_id);
 }
