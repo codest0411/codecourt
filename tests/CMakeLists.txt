@@ -15,7 +15,7 @@ target_link_libraries(codecourt_unit_tests
     PRIVATE
         codecourt_core
         Catch2::Catch2WithMain
-        libgit2::libgit2package
+        ${CODECOURT_LIBGIT2_TARGET}
 )
 
 if(MSVC)

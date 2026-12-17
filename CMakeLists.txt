@@ -26,8 +26,26 @@ option(CODECOURT_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
 find_package(CLI11 CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
-find_package(libgit2 CONFIG REQUIRED)
-find_package(re2 CONFIG REQUIRED)
+
+find_package(libgit2 CONFIG QUIET)
+if(TARGET libgit2::libgit2package)
+    set(CODECOURT_LIBGIT2_TARGET libgit2::libgit2package)
+elseif(TARGET libgit2::libgit2)
+    set(CODECOURT_LIBGIT2_TARGET libgit2::libgit2)
+else()
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(LIBGIT2 REQUIRED IMPORTED_TARGET libgit2)
+    set(CODECOURT_LIBGIT2_TARGET PkgConfig::LIBGIT2)
+endif()
+
+find_package(re2 CONFIG QUIET)
+if(TARGET re2::re2)
+    set(CODECOURT_RE2_TARGET re2::re2)
+else()
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(RE2 REQUIRED IMPORTED_TARGET re2)
+    set(CODECOURT_RE2_TARGET PkgConfig::RE2)
+endif()
 
 set(CODECOURT_CORE_SOURCES
     src/utilities/PlatformAbstraction.cpp
@@ -66,9 +84,9 @@ target_link_libraries(codecourt_core
     PUBLIC
         nlohmann_json::nlohmann_json
         spdlog::spdlog
-        re2::re2
+        ${CODECOURT_RE2_TARGET}
     PRIVATE
-        libgit2::libgit2package
+        ${CODECOURT_LIBGIT2_TARGET}
 )
 
 if(MSVC)
