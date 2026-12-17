@@ -112,10 +112,15 @@ TestSuiteResult TestResultAnalyzer::parseOutput(std::string_view raw_output,
 
         if (RE2::PartialMatch(line, kCatch2FailLocRe, &file, &line_num)) {
             std::string test_name = "Catch2Test";
-            if (i >= 2 && RE2::PartialMatch(lines[i - 2], kCatch2TextHeaderRe)) {
-                std::string candidate;
-                if (RE2::PartialMatch(lines[i - 1], kCatch2SectionRe, &candidate)) {
-                    test_name = candidate;
+            for (std::size_t back = 1; back <= 10 && back <= i; ++back) {
+                const std::size_t idx = i - back;
+                if (RE2::PartialMatch(lines[idx], kCatch2TextHeaderRe) && idx >= 1) {
+                    std::string candidate;
+                    if (RE2::PartialMatch(lines[idx - 1], kCatch2SectionRe, &candidate) &&
+                        !RE2::PartialMatch(candidate, kCatch2TextHeaderRe)) {
+                        test_name = candidate;
+                        break;
+                    }
                 }
             }
             std::string summary = "Catch2 assertion failed";
