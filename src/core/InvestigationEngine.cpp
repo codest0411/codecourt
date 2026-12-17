@@ -120,11 +120,14 @@ platform::Result<std::string> captureProjectTestFailure(const scanner::ProjectLa
             std::vector<std::string> argv = {ctest_opt->string(), "--test-dir",
                                              layout.build_dir->string(), "--output-on-failure"};
             if (!test_filter.empty()) {
-                argv.push_back("-R");
+                argv.emplace_back("-R");
                 argv.push_back(test_filter);
             }
             auto proc_res = platform::PlatformAbstraction::runProcess(
-                platform::ProcessOptions{argv, layout.project_root, timeout, false});
+                platform::ProcessOptions{.argv = argv,
+                                         .working_directory = layout.project_root,
+                                         .timeout = timeout,
+                                         .dry_run = false});
             if (proc_res) {
                 return platform::Result<std::string>::ok(proc_res.value().stdout_text + "\n" +
                                                          proc_res.value().stderr_text);
@@ -136,8 +139,11 @@ platform::Result<std::string> captureProjectTestFailure(const scanner::ProjectLa
     cases::Case dummy;
     dummy.crime_scene.test_name = test_filter;
     auto repro_res = reproduction::ReproductionEngine::reproduce(
-        dummy,
-        reproduction::ReproductionOptions{layout.project_root, test_filter, "", timeout, false});
+        dummy, reproduction::ReproductionOptions{.project_root = layout.project_root,
+                                                 .test_filter = test_filter,
+                                                 .revision = "",
+                                                 .timeout = timeout,
+                                                 .dry_run = false});
     if (!repro_res) {
         return platform::Result<std::string>::err(repro_res.error());
     }
@@ -262,8 +268,11 @@ reports::InvestigationArtifacts runAnalysisPipeline(
                                       "Running isolated counterfactual reproduction", dry_run);
         }
         auto repro_res = reproduction::ReproductionEngine::reproduce(
-            case_record, reproduction::ReproductionOptions{layout.project_root, test_filter,
-                                                           revision, timeout, false});
+            case_record, reproduction::ReproductionOptions{.project_root = layout.project_root,
+                                                           .test_filter = test_filter,
+                                                           .revision = revision,
+                                                           .timeout = timeout,
+                                                           .dry_run = false});
         if (repro_res) {
             reproduced = repro_res.value().baseline_reproduced;
             if (!repro_res.value().generated_evidence.empty()) {
@@ -360,11 +369,18 @@ DoctorReport InvestigationEngine::runDoctor(const std::filesystem::path& project
     auto gcc_opt = platform::PlatformAbstraction::findTool("g++");
     DoctorCheck compiler_chk;
     compiler_chk.name = "C++20 Compiler";
-    if (cl_opt.has_value() || clang_opt.has_value() || gcc_opt.has_value()) {
+    if (cl_opt.has_value()) {
         compiler_chk.ok = true;
         compiler_chk.status = "ok";
-        compiler_chk.detail =
-            cl_opt ? cl_opt->string() : (clang_opt ? clang_opt->string() : gcc_opt->string());
+        compiler_chk.detail = cl_opt->string();
+    } else if (clang_opt.has_value()) {
+        compiler_chk.ok = true;
+        compiler_chk.status = "ok";
+        compiler_chk.detail = clang_opt->string();
+    } else if (gcc_opt.has_value()) {
+        compiler_chk.ok = true;
+        compiler_chk.status = "ok";
+        compiler_chk.detail = gcc_opt->string();
     } else {
         compiler_chk.ok = true;  // May run via VS Developer Prompt / cmake preset
         compiler_chk.status = "warn";
@@ -374,16 +390,21 @@ DoctorReport InvestigationEngine::runDoctor(const std::filesystem::path& project
     }
     report.checks.push_back(std::move(compiler_chk));
 
-    report.checks.push_back(DoctorCheck{"Embedded libgit2 + RE2", true, "ok",
-                                        "Linked directly into codecourt_core (offline, ReDoS-safe)",
-                                        ""});
+    report.checks.push_back(
+        DoctorCheck{.name = "Embedded libgit2 + RE2",
+                    .ok = true,
+                    .status = "ok",
+                    .detail = "Linked directly into codecourt_core (offline, ReDoS-safe)",
+                    .remediation = ""});
 
     std::error_code ec;
     const bool root_ok = std::filesystem::exists(project_root, ec);
     report.checks.push_back(
-        DoctorCheck{"Project Directory", root_ok, root_ok ? "ok" : "missing",
-                    std::filesystem::weakly_canonical(project_root, ec).string(),
-                    root_ok ? "" : "Pass a valid --project directory"});
+        DoctorCheck{.name = "Project Directory",
+                    .ok = root_ok,
+                    .status = root_ok ? "ok" : "missing",
+                    .detail = std::filesystem::weakly_canonical(project_root, ec).string(),
+                    .remediation = root_ok ? "" : "Pass a valid --project directory"});
     if (!root_ok) {
         report.healthy = false;
     }
@@ -441,10 +462,11 @@ platform::Result<reports::InvestigationArtifacts> InvestigationEngine::investiga
                             timeout, options.dry_run, cancel_token);
 
     if (cancel_token != nullptr && cancel_token->isCancelled()) {
-        return platform::Result<reports::InvestigationArtifacts>::err(
-            platform::DiagnosticError{platform::ErrorCode::CANCELLED, "core",
-                                      "Investigation interrupted by SIGINT; checkpoint saved.",
-                                      "Resume or inspect partial case state."});
+        return platform::Result<reports::InvestigationArtifacts>::err(platform::DiagnosticError{
+            .code = platform::ErrorCode::CANCELLED,
+            .subsystem = "core",
+            .message = "Investigation interrupted by SIGINT; checkpoint saved.",
+            .remediation_hint = "Resume or inspect partial case state."});
     }
 
     return platform::Result<reports::InvestigationArtifacts>::ok(std::move(artifacts));
@@ -539,10 +561,13 @@ platform::Result<reports::InvestigationArtifacts> InvestigationEngine::loadArtif
             item.artifact_id = j.value("artifact_id", "");
             item.suspect_id = j.value("suspect_id", "");
             const std::string pol = j.value("polarity", "CONTEXT");
-            item.polarity = pol == "PROSECUTOR"
-                                ? evidence::EvidencePolarity::PROSECUTOR
-                                : (pol == "DEFENCE" ? evidence::EvidencePolarity::DEFENCE
-                                                    : evidence::EvidencePolarity::CONTEXT);
+            if (pol == "PROSECUTOR") {
+                item.polarity = evidence::EvidencePolarity::PROSECUTOR;
+            } else if (pol == "DEFENCE") {
+                item.polarity = evidence::EvidencePolarity::DEFENCE;
+            } else {
+                item.polarity = evidence::EvidencePolarity::CONTEXT;
+            }
             const std::string fac = j.value("factor", "CONTEXT");
             if (fac == "STACK_TRACE_INVOLVEMENT")
                 item.factor = evidence::RankingFactor::STACK_TRACE_INVOLVEMENT;
@@ -625,9 +650,13 @@ platform::Result<reports::InvestigationArtifacts> InvestigationEngine::loadArtif
                 jv.jury_id = v.value("jury_id", "");
                 jv.jury_name = v.value("jury_name", "");
                 const std::string st = v.value("stance", "ABSTAINED");
-                jv.stance = st == "SUPPORT" ? reasoning::JuryStance::SUPPORT
-                                            : (st == "CONFLICT" ? reasoning::JuryStance::CONFLICT
-                                                                : reasoning::JuryStance::ABSTAINED);
+                if (st == "SUPPORT") {
+                    jv.stance = reasoning::JuryStance::SUPPORT;
+                } else if (st == "CONFLICT") {
+                    jv.stance = reasoning::JuryStance::CONFLICT;
+                } else {
+                    jv.stance = reasoning::JuryStance::ABSTAINED;
+                }
                 jv.rationale = v.value("rationale", "");
                 if (v.contains("cited_artifact_ids") && v["cited_artifact_ids"].is_array()) {
                     jv.cited_artifact_ids = v["cited_artifact_ids"].get<std::vector<std::string>>();
@@ -681,9 +710,8 @@ platform::Result<reproduction::ReproductionResult> InvestigationEngine::reproduc
         evidence::EvidenceCollector collector;
         collector.addItems(artifacts.evidence_items);
         for (const auto& gen : repro_res.value().generated_evidence) {
-            const bool already_present = std::any_of(
-                artifacts.evidence_items.begin(), artifacts.evidence_items.end(),
-                [&](const evidence::EvidenceItem& existing) {
+            const bool already_present = std::ranges::any_of(
+                artifacts.evidence_items, [&](const evidence::EvidenceItem& existing) {
                     return existing.suspect_id == gen.suspect_id && existing.factor == gen.factor &&
                            existing.artifact_id == gen.artifact_id;
                 });
@@ -693,18 +721,24 @@ platform::Result<reproduction::ReproductionResult> InvestigationEngine::reproduc
         }
 
         std::vector<suspects::SuspectCandidate> cands;
+        cands.reserve(artifacts.ranking.suspects.size());
         for (const auto& s : artifacts.ranking.suspects) {
-            cands.push_back(
-                suspects::SuspectCandidate{s.suspect_id, s.file, s.start_line, s.end_line, ""});
+            cands.push_back(suspects::SuspectCandidate{.suspect_id = s.suspect_id,
+                                                       .file = s.file,
+                                                       .start_line = s.start_line,
+                                                       .end_line = s.end_line,
+                                                       .nomination_reason = ""});
         }
 
         std::vector<suspects::Witness> preserved_witnesses;
         for (const auto& ev : artifacts.evidence_items) {
             if (ev.polarity == evidence::EvidencePolarity::CONTEXT &&
                 ev.source_analyzer == "SuspectIdentifier") {
-                preserved_witnesses.push_back(
-                    suspects::Witness{ev.summary, "WITNESS", ev.location.file,
-                                      ev.location.start_line, ev.suspect_id});
+                preserved_witnesses.push_back(suspects::Witness{.witness_id = ev.summary,
+                                                                .kind = "WITNESS",
+                                                                .file = ev.location.file,
+                                                                .line = ev.location.start_line,
+                                                                .related_suspect = ev.suspect_id});
             }
         }
 
@@ -741,7 +775,10 @@ platform::Result<verification::VerificationResult> InvestigationEngine::verifyFi
     }
     auto case_record = std::move(case_res.value());
 
-    verification::VerificationOptions opts{project_root, test_filter, timeout, dry_run};
+    verification::VerificationOptions opts{.project_root = project_root,
+                                           .test_filter = test_filter,
+                                           .timeout = timeout,
+                                           .dry_run = dry_run};
     auto ver_res = verification::FixVerifier::verifyFix(case_record, opts);
     if (!ver_res) {
         return ver_res;
