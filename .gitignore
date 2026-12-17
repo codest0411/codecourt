@@ -12,6 +12,7 @@ examples/*/build/
 # IDE & OS files
 .vs/
 .vscode/
+.clangd
 .idea/
 *.user
 *.suo
