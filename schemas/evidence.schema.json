@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://codecourt.dev/schemas/evidence.schema.json",
+  "title": "CODECOURT Evidence Collection Schema",
+  "type": "object",
+  "required": ["schema_version", "case_id", "items"],
+  "properties": {
+    "schema_version": { "type": "string" },
+    "case_id": { "type": "string" },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "evidence_id",
+          "artifact_id",
+          "suspect_id",
+          "polarity",
+          "factor",
+          "source_analyzer",
+          "location",
+          "summary",
+          "raw_weight"
+        ],
+        "properties": {
+          "evidence_id": { "type": "string" },
+          "artifact_id": { "type": "string" },
+          "suspect_id": { "type": "string" },
+          "polarity": { "type": "string", "enum": ["PROSECUTOR", "DEFENCE", "CONTEXT"] },
+          "factor": {
+            "type": "string",
+            "enum": [
+              "STACK_TRACE_INVOLVEMENT",
+              "FAILED_TEST_COVERAGE",
+              "RELEVANT_GIT_CHANGES",
+              "DEPENDENCY_PROXIMITY",
+              "REPRODUCTION_EVIDENCE",
+              "SIMILAR_PREVIOUS_FAILURES",
+              "CONTRADICTION_PENALTY",
+              "CONTEXT"
+            ]
+          },
+          "source_analyzer": { "type": "string" },
+          "location": {
+            "type": "object",
+            "properties": {
+              "file": { "type": "string" },
+              "start_line": { "type": "integer", "minimum": 0 },
+              "end_line": { "type": "integer", "minimum": 0 },
+              "commit_sha": { "type": "string" }
+            }
+          },
+          "summary": { "type": "string" },
+          "raw_weight": { "type": "integer" }
+        }
+      }
+    }
+  }
+}
