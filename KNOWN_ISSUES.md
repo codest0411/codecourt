@@ -1,18 +1,24 @@
 # Known Issues
 
-This document tracks verified defects and open engineering caveats in **CODECOURT** (`codecourt-engine`).
+This document tracks verified defects, environment blockers, and open engineering caveats in **CODECOURT** (`codecourt-engine`).
 
-> **Current Status:** CODECOURT is in the **pre-implementation specification phase** (`Not Started`). No compiled binaries or runtime executions exist yet, so there are **no runtime defects** recorded at this time.
+> **Current Status:** Initial P0–P1 C++20 core engine, CLI, Catch2 tests, and `examples/calculation-error` compile cleanly (`win-debug`), but runtime test execution is currently blocked on the local Windows 11 development host by **Windows Smart App Control**.
 
 ---
 
-## Pre-Implementation Design Risks Tracked Early
+## Active Environment / Build Issues
 
-While not runtime bugs, the following engineering challenges are actively tracked for Phase 1–9 implementation (see [THREAT_MODEL.md](docs/THREAT_MODEL.md) and [LIMITATIONS.md](LIMITATIONS.md)):
+| ID | Area | Description | Workaround / Mitigation | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| `KI-000` | Windows Smart App Control (Host) | On Windows hosts with `SmartAppControlState = On`, running newly compiled unsigned local executables (`codecourt.exe`, `codecourt_unit_tests.exe`, `CatchAddTests.cmake`) fails with `"An Application Control policy has blocked this file"`. | Run `ctest` on GitHub Actions CI (`.github/workflows/ci.yml`), Linux/macOS, or a Windows host with signed release binaries / Smart App Control disabled. | Open (Host Policy) |
+
+---
+
+## Engineering Caveats & Tracked Risks
 
 | ID | Area | Risk Description | Planned Mitigation | Target Phase |
 | :--- | :--- | :--- | :--- | :--- |
-| `KI-001` | Clang AST / `compile_commands.json` | Projects using custom build systems without `compile_commands.json` cannot immediately run full Clang LibTooling AST passes. | Provide fallback project scanner heuristics and clear guidance in `codecourt doctor` (`CMAKE_EXPORT_COMPILE_COMMANDS=ON`). | Phase 5 |
+| `KI-001` | Clang AST / `compile_commands.json` | Current `SourceAnalyzer` uses deterministic RE2/brace scanning; full Clang LibTooling AST passes require LLVM/Clang dev libraries. | Integrate `clang::tooling::CompilationDatabase` and AST visitors in Phase 5 while keeping fallback scanner. | Phase 5 |
 | `KI-002` | Windows PDB vs. DWARF Stack Traces | Stack frame symbolization differs between MSVC PDB (`DbgHelp`) and Clang/GCC DWARF (`LLDB`). | Abstract symbolizers behind `PlatformAbstraction` and normalize frames into a unified `StackFrame` model. | Phase 3 |
 | `KI-003` | Counterfactual Build Time | Copying and rebuilding large C++ repositories for counterfactual reproduction can exceed interactive timeouts. | Support incremental build cache reuse, `--timeout`, `--dry-run`, and targeted test binary execution. | Phase 7 |
 | `KI-004` | Flaky / Non-Deterministic Tests | Timing-dependent or unseeded random tests can cause false attribution in bisect or counterfactual checks. | Integrate the **Flaky Test Detector** (repeated runs) before awarding reproduction points. | Phase 6–7 |
@@ -21,4 +27,4 @@ While not runtime bugs, the following engineering challenges are actively tracke
 
 ## Reporting New Issues
 
-Once code is released, report issues following [SUPPORT.md](SUPPORT.md).
+Report issues following [SUPPORT.md](SUPPORT.md).
